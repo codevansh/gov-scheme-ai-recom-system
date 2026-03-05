@@ -1,0 +1,27 @@
+# dependencies
+node_modules/
+
+# environment variables
+.env
+
+# logs
+logs
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# build outputs
+dist
+build
+
+# Vite cache
+.vite
+
+# uploads (optional)
+uploads/
+backend/uploads/
+
+# editor files
+.vscode/
