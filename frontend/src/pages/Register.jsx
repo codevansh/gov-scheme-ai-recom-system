@@ -1,11 +1,15 @@
-import React, { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useState } from "react"
+import { useNavigate } from "react-router-dom"
+import { API_BASE } from "../config/api"
+import { INDIAN_STATES, CATEGORIES, EDUCATION_LEVELS } from "../config/constants"
 
 const Register = () => {
 
   const nav = useNavigate()
 
   const [mode, setMode] = useState("Login")
+  const [loading, setLoading] = useState(false)
+
   const [formData, setFormData] = useState({
     name: "",
     email: "",
@@ -16,108 +20,230 @@ const Register = () => {
     state: "",
     category: "",
     college_name: "",
-    education_level: "",
+    education_level: ""
   })
 
   const changeHandler = (e) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value })
+
+    let value = e.target.value
+
+    if (["state", "category", "education_level"].includes(e.target.name)) {
+      value = value.toLowerCase().trim()
+    }
+
+    setFormData({
+      ...formData,
+      [e.target.name]: value
+    })
   }
 
   const login = async () => {
-    const res = await fetch("http://localhost:5000/api/vtps/login", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        email: formData.email,
-        password: formData.password
+
+    setLoading(true)
+
+    try {
+
+      const res = await fetch(`${API_BASE}/vtps/login`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          email: formData.email,
+          password: formData.password
+        })
       })
-    })
 
-    const data = await res.json()
+      const data = await res.json()
 
-    if (data.success) {
-      localStorage.setItem("auth-token", data.token)
-      localStorage.setItem("userId", data.userId)
-      nav("/")
-    } else {
-      alert(data.message || "Login Failed")
+      if (data.success) {
+        localStorage.setItem("auth-token", data.token)
+        localStorage.setItem("userId", data.userId)
+        nav("/")
+      } else {
+        alert(data.message || "Login Failed")
+      }
+
+    } catch (error) {
+      alert("Server Error")
     }
+
+    setLoading(false)
   }
 
   const register = async () => {
-    const res = await fetch("http://localhost:5000/api/vtps/register", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        ...formData,
-        age: Number(formData.age)
+
+    setLoading(true)
+
+    try {
+
+      const res = await fetch(`${API_BASE}/vtps/register`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          ...formData,
+          age: Number(formData.age)
+        })
       })
-    })
 
-    const data = await res.json()
+      const data = await res.json()
 
-    if (data.success) {
-      localStorage.setItem("auth-token", data.token)
-      localStorage.setItem("userId", data.userId)
-      nav("/")
-    } else {
-      alert(data.message || "Registeration Failed")
+      if (data.success) {
+        localStorage.setItem("auth-token", data.token)
+        localStorage.setItem("userId", data.userId)
+        nav("/")
+      } else {
+        alert(data.message || "Registration Failed")
+      }
+
+    } catch (error) {
+      alert("Server Error")
     }
+
+    setLoading(false)
   }
 
   return (
-    <div className='min-h-screen bg-gray-100 flex items-center justify-center px-4'>
+    <div className="min-h-screen bg-gray-100 flex items-center justify-center px-4">
 
-      <div className='w-full max-w-md bg-white shadow-xl rounded-2xl 
-      p-8'>
+      <div className="w-full max-w-md bg-white shadow-xl rounded-2xl p-8">
 
-        <h1 className='text-2xl font-semibold text-gray-800 text-center mb-6'>{mode}</h1>
+        <h1 className="text-2xl font-semibold text-gray-800 text-center mb-6">
+          {mode}
+        </h1>
 
-        <div className='space-y-4'>
-          {
-            mode === "Register" && (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <input type="text" value={formData.name} name="name" onChange={changeHandler} placeholder='Name' className="input-style" />
+        <div className="space-y-4">
 
-                <input type="number" name='age' onChange={changeHandler} placeholder='Age' className="input-style" />
+          {mode === "Register" && (
+            <>
 
-                <textarea name="address" rows='5' onChange={changeHandler} placeholder='Address' className="input-style md:col-span-2"></textarea>
+              <input
+                type="text"
+                name="name"
+                placeholder="Name"
+                onChange={changeHandler}
+                className="input-style"
+              />
 
-                <input type="text" name='phone_no' onChange={changeHandler} placeholder='Phone Number' className="input-style" />
+              <input
+                type="number"
+                name="age"
+                placeholder="Age"
+                onChange={changeHandler}
+                className="input-style"
+              />
 
-                <input name='state' onChange={changeHandler} placeholder='State' className="input-style" />
+              <textarea
+                name="address"
+                placeholder="Address"
+                onChange={changeHandler}
+                className="input-style"
+              />
 
-                <input name="category" placeholder='Category (OPEN/OBC/SC/ST)' onChange={changeHandler} className="input-style" />
+              <input
+                type="text"
+                name="phone_no"
+                placeholder="Phone Number"
+                onChange={changeHandler}
+                className="input-style"
+              />
 
-                <input type="text" name='college_name' placeholder='College Name' onChange={changeHandler} className="input-style" />
+              <select
+                name="state"
+                onChange={changeHandler}
+                className="input-style"
+                required
+              >
+                <option value="">Select State</option>
+                {INDIAN_STATES.map(state => (
+                  <option key={state} value={state}>{state}</option>
+                ))}
+              </select>
 
-                <input type='text' name="education_level" placeholder='Educational Level (UG/PG)' onChange={changeHandler} className="input-style" />
+              <select
+                name="category"
+                onChange={changeHandler}
+                className="input-style"
+                required
+              >
+                <option value="">Select Category</option>
+                {CATEGORIES.map(cat => (
+                  <option key={cat} value={cat}>{cat.toUpperCase()}</option>
+                ))}
+              </select>
 
-              </div>
-            )
-          }
+              <input
+                name="college_name"
+                placeholder="College Name *"
+                onChange={changeHandler}
+                className="input-style"
+                required
+              />
 
-          <input type="email" name='email' onChange={changeHandler} placeholder='Email Id' className="input-style" />
+              <select
+                name="education_level"
+                onChange={changeHandler}
+                className="input-style"
+                required
+              >
+                <option value="">Select Education Level</option>
+                {EDUCATION_LEVELS.map(level => (
+                  <option key={level} value={level}>{level.toUpperCase()}</option>
+                ))}
+              </select>
 
-          <input type="password" name='password' onChange={changeHandler} placeholder='Password' className="input-style" />
+            </>
+          )}
+
+          <input
+            type="email"
+            name="email"
+            placeholder="Email"
+            onChange={changeHandler}
+            className="input-style"
+          />
+
+          <input
+            type="password"
+            name="password"
+            placeholder="Password"
+            onChange={changeHandler}
+            className="input-style"
+          />
+
         </div>
 
-        <button onClick={mode === "Register" ? register : login} className='w-full mt-6 bg-blue-600 text-white py-2.5 rounded-lg font-medium hover:bg-blue-700 transition duration-200'>
-          Continue
+        <button
+          onClick={mode === "Register" ? register : login}
+          disabled={loading}
+          className="w-full mt-6 bg-blue-600 text-white py-2.5 rounded-lg font-medium hover:bg-blue-700 transition"
+        >
+          {loading ? "Processing..." : "Continue"}
         </button>
 
-        <div className='text-center mt-4 text-sm text-gray-600'>
+        <div className="text-center mt-4 text-sm text-gray-600">
+
           {mode === "Register" ? (
-            <p >
-              Already Have an Account? <span onClick={() => setMode("Login")} className="text-blue-600 cursor-pointer font-medium hover:underline">Login</span>
+            <p>
+              Already have an account?{" "}
+              <span
+                onClick={() => setMode("Login")}
+                className="text-blue-600 cursor-pointer font-medium"
+              >
+                Login
+              </span>
             </p>
           ) : (
-            <p >
-              Don't Have an Account? <span onClick={() => setMode("Register")} className="text-blue-600 cursor-pointer font-medium hover:underline">Register</span>
+            <p>
+              Don't have an account?{" "}
+              <span
+                onClick={() => setMode("Register")}
+                className="text-blue-600 cursor-pointer font-medium"
+              >
+                Register
+              </span>
             </p>
           )}
         </div>

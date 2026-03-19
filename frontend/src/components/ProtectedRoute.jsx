@@ -1,16 +1,22 @@
-import React from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useEffect } from "react"
+import { useNavigate } from "react-router-dom"
 
 const ProtectedRoute = ({ children }) => {
-    const nav = useNavigate()
-    const token = localStorage.getItem("auth-token")
 
+  const navigate = useNavigate()
+  const token = localStorage.getItem("auth-token")
+
+  useEffect(() => {
     if (!token) {
-        nav("/login")
-        return
+      navigate("/login")
     }
-    return children
-   
+  }, [token, navigate])
+
+  if (!token) {
+    return null
+  }
+
+  return children
 }
 
 export default ProtectedRoute

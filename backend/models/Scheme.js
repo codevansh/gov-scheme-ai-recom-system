@@ -20,8 +20,6 @@ const SchemeSchema = new mongoose.Schema({
     criteria: {
         min_age: Number,
         max_age: Number,
-        min_income: Number,
-        max_income: Number,
         category: [String],
         education_level: [String]
     },
@@ -45,6 +43,6 @@ const SchemeSchema = new mongoose.Schema({
     }
 )
 
-const Scheme = mongoose.model('scheme', SchemeSchema)
+const Scheme = mongoose.model('Scheme', SchemeSchema)
 
 export default Scheme

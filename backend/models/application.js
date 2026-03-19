@@ -16,9 +16,8 @@ const applicationScheme = new mongoose.Schema({
     },
     documents_used: [
         {
-            type: String,
-            enum: ["Pending", "Under Review", "Approved", "Rejected"],
-            default: "Pending"
+            type: { type: String },
+            fileUrl: { type: String }
         }
     ]
 },
@@ -27,6 +26,6 @@ const applicationScheme = new mongoose.Schema({
     }
 )
 
-const ApplicationScheme = mongoose.model('applicationschema', applicationScheme)
+const ApplicationScheme = mongoose.model("Application", applicationScheme)
 
 export default ApplicationScheme

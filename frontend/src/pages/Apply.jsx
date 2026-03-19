@@ -1,276 +1,411 @@
-import { useEffect, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useEffect, useState } from "react"
+import { useNavigate, useParams } from "react-router-dom"
+import { API_BASE } from "../config/api"
 
 const Apply = () => {
-    const { id } = useParams()
-    const nav = useNavigate()
 
-    const [user, setUser] = useState(null)
-    const [missingDocs, setMissingDocs] = useState([])
-    const [uploadedDocs, setUploadedDocs] = useState([])
-    const [eligibilityErrors, setEligibilityErrors] = useState([])
-    const [scheme, setScheme] = useState(null)
-    const [loading, setLoading] = useState(true)
-    const [error, setError] = useState('')
+  const { id } = useParams()
+  const nav = useNavigate()
 
-    useEffect(() => {
-        const fetchScheme = async () => {
-            const res = await fetch(`http://localhost:5000/api/vtps/schemes/${id}`)
-            const data = await res.json()
-            setScheme(data)
-            setLoading(false)
-        }
+  const token = localStorage.getItem("auth-token")
+  const userId = localStorage.getItem("userId")
 
-        fetchScheme()
-    }, [id])
+  const [scheme, setScheme] = useState(null)
+  const [user, setUser] = useState(null)
 
-    useEffect(() => {
-        const fetchUser = async () => {
-            const token = localStorage.getItem("auth-token")
-            const userId = localStorage.getItem("userId")
+  const [uploadedDocs, setUploadedDocs] = useState([])
+  const [missingDocs, setMissingDocs] = useState([])
+  const [requiredDocs, setRequiredDocs] = useState([])
 
-            const res = await fetch(`http://localhost:5000/api/vtps/users/${userId}`, {
-                headers: {
-                    "auth-token": token
-                }
-            })
+  const [aiEligibility, setAiEligibility] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState("")
 
-            const data = await res.json()
-            setUser(data)
-        }
+  const normalize = (doc) => {
 
-        fetchUser()
+    const clean = doc.toLowerCase().replace(/[\s\-_]+/g, "")
 
-    }, [])
-
-    useEffect(() => {
-        if (user && scheme) {
-            checkMissingDocs()
-            checkEligibility()
-        }
-    }, [user, scheme])
-
-    const checkMissingDocs = async () => {
-        if (!user || !scheme) {
-            return
-        }
-
-        const uploaded = user.documents.map(doc => doc.type)
-        const required = scheme.documents_required || []
-
-        // Set uploaded documents (only ones required by this scheme)
-        const uploadedForScheme = required.filter(doc => uploaded.includes(doc))
-        setUploadedDocs(uploadedForScheme)
-
-        // Set missing documents
-        const missing = required.filter(doc => !uploaded.includes(doc))
-        setMissingDocs(missing)
+    if (clean.includes("aadhaar") || clean.includes("adhaar") || clean.includes("aadhar")) {
+      return "aadhaar"
     }
 
-    const checkEligibility = () => {
-        if (!user || !scheme) return
-
-        const errors = []
-        const criteria = scheme.criteria || {}
-
-        // Check state eligibility
-        if (criteria.state && criteria.state !== 'ALL' && criteria.state !== user.state) {
-            errors.push(`This scheme is only available in ${criteria.state}. Your state: ${user.state}`)
-        }
-
-        // Check age eligibility
-        if (criteria.min_age !== undefined && user.age < criteria.min_age) {
-            errors.push(`Minimum age required: ${criteria.min_age}. Your age: ${user.age}`)
-        }
-
-        if (criteria.max_age !== undefined && user.age > criteria.max_age) {
-            errors.push(`Maximum age allowed: ${criteria.max_age}. Your age: ${user.age}`)
-        }
-
-        // Check category eligibility
-        if (criteria.category && criteria.category.length > 0 && !criteria.category.includes(user.category)) {
-            errors.push(`This scheme is for categories: ${criteria.category.join(", ")}. Your category: ${user.category}`)
-        }
-
-        // Check education eligibility
-        if (criteria.education_level && criteria.education_level.length > 0) {
-            const userEdu = user.education_level?.toUpperCase()
-            const isEligible = criteria.education_level.some(edu => edu.toUpperCase() === userEdu)
-            if (!isEligible) {
-                errors.push(`Required education: ${criteria.education_level.join(", ")}. Your education: ${user.education_level}`)
-            }
-        }
-
-        setEligibilityErrors(errors)
+    if (clean.includes("income")) {
+      return "income_certificate"
     }
 
-    const handleSubmit = async () => {
-        setError('')
-        
-        // Final check before submitting
-        if (eligibilityErrors.length > 0) {
-            setError(eligibilityErrors[0])
-            return
-        }
+    if (clean.includes("caste")) {
+      return "caste_certificate"
+    }
 
-        if (missingDocs.length > 0) {
-            setError(`Missing required documents: ${missingDocs.join(", ")}`)
-            return
-        }
+    if (clean.includes("domicile")) {
+      return "domicile_certificate"
+    }
 
-        const token = localStorage.getItem("auth-token")
+    if (clean.includes("disability")) {
+      return "disability_certificate"
+    }
 
-        const res = await fetch("http://localhost:5000/api/vtps/application", {
-            method: "POST",
-            headers: {
-                "content-Type": "application/json",
-                "auth-token": token
-            },
-            body: JSON.stringify({
-                schemeId: id
-            })
+    if (clean.includes("10th")) {
+      return "10th_marksheet"
+    }
+
+    if (clean.includes("12th")) {
+      return "12th_marksheet"
+    }
+
+    return clean
+  }
+
+  const fetchScheme = async () => {
+
+    const res = await fetch(`${API_BASE}/vtps/schemes/${id}`)
+    const data = await res.json()
+
+    setScheme(data)
+
+  }
+
+  const fetchUser = async () => {
+    const res = await fetch(`${API_BASE}/vtps/users/${userId}`, {
+      headers: { "auth-token": token }
+    })
+    const data = await res.json()
+    setUser(data)
+
+  }
+
+  const fetchAIEligibility = async () => {
+
+    try {
+      const res = await fetch(`${API_BASE}/vtps/ai/eligibility/${id}`, {
+        headers: { "auth-token": token }
+      })
+      const data = await res.json()
+
+      if (data.success) {
+        setAiEligibility(data.eligibility)
+      }
+
+    } catch (err) {
+      console.error(err)
+    }
+
+  }
+
+  // --------------------------------
+  // Get semester result documents
+  // --------------------------------
+
+  const getResultDocs = () => {
+
+    const results = []
+
+    if (!user) return results
+
+    for (let i = 1; i <= 8; i++) {
+
+      if (user[`sem${i}_result`]) {
+        results.push(`sem${i} result`)
+      }
+
+    }
+
+    return results
+
+  }
+
+  // --------------------------------
+  // Check documents
+  // --------------------------------
+
+  const checkDocuments = () => {
+
+    if (!scheme || !user) return
+
+    const required = scheme.documents_required || []
+
+    const uploadedRaw = user.documents?.map(d => d.type) || []
+    const uploadedNormalized = uploadedRaw.map(normalize)
+
+    const resultDocs = getResultDocs()
+    const resultNormalized = resultDocs.map(normalize)
+
+    const availableDocs = [...uploadedNormalized, ...resultNormalized]
+
+    const missing = required.filter(
+      doc => !availableDocs.includes(normalize(doc))
+    )
+
+    setRequiredDocs(required)
+    setUploadedDocs([...uploadedRaw, ...resultDocs])
+    setMissingDocs(missing)
+
+  }
+
+  // --------------------------------
+  // Apply Scheme
+  // --------------------------------
+
+  const applyScheme = async () => {
+
+    if (missingDocs.length > 0) {
+
+      setError("Upload required documents before applying.")
+      return
+
+    }
+
+    try {
+
+      const res = await fetch(`${API_BASE}/vtps/application`, {
+
+        method: "POST",
+
+        headers: {
+          "Content-Type": "application/json",
+          "auth-token": token
+        },
+
+        body: JSON.stringify({
+          schemeId: id
         })
 
-        const data = await res.json()
+      })
 
-        if (data.success) {
-            alert("Application submitted Successfully")
-            nav("/")
-        } else {
-            setError(data.message || "Something went wrong")
-        }
+      const data = await res.json()
+
+      if (data.success) {
+
+        alert("Application submitted successfully")
+        nav("/my-applications")
+
+      } else {
+
+        setError(data.message)
+
+      }
+
+    } catch (err) {
+
+      console.error(err)
+      setError("Something went wrong")
+
     }
 
-    const isEligible = eligibilityErrors.length === 0
-    const canApply = isEligible && missingDocs.length === 0
+  }
 
-    if (loading) return <p className='p-6'>Loading...</p>
+  // --------------------------------
+  // Initial load
+  // --------------------------------
 
-    return (
-        <div className='min-h-screen bg-gray-50 p-6'>
-            <div className='max-w-3xl mx-auto bg-white shadow rounded-xl p-6'>
-                <h2 className='text-xl font-semibold text-gray-800'>
-                    Apply for {scheme.name}
-                </h2>
+  useEffect(() => {
 
-                <br />
-                <p>{scheme.description}</p>
-                <br />
+    if (!token) {
 
-                <p>Benefits</p>
-                <ul className='list-disc ml-5'>
-                    {scheme.benefits?.map((b, index) => (
-                        <li key={index}>{b}</li>
-                    ))}
-                </ul>
+      nav("/login")
+      return
 
-                <h3 className='font-semibold mt-4'>Eligibility Criteria</h3>
-                <ul className='list-disc ml-5'>
-                    {scheme.criteria?.min_age && (
-                        <li>Minimum Age: {scheme.criteria.min_age}</li>
-                    )}
-                    {scheme.criteria?.max_age && (
-                        <li>Maximum Age: {scheme.criteria.max_age}</li>
-                    )}
-                    {scheme.criteria?.category?.length > 0 && (
-                        <li>Category: {scheme.criteria.category.join(" , ")}</li>
-                    )}
-                    {scheme.criteria?.education_level?.length > 0 && (
-                        <li>Educational Level: {scheme.criteria.education_level.join(" , ")}</li>
-                    )}
-                    {scheme.criteria?.state && (
-                        <li>State: {scheme.criteria.state === 'ALL' ? 'All States' : scheme.criteria.state}</li>
-                    )}
-                </ul>
+    }
 
-                {/* Eligibility Status */}
-                {eligibilityErrors.length > 0 && (
-                    <div className='mt-4 p-4 bg-red-50 border border-red-200 rounded-lg'>
-                        <h4 className='font-semibold text-red-700'>⚠️ Not Eligible</h4>
-                        <ul className='list-disc ml-5 mt-2 text-red-600 text-sm'>
-                            {eligibilityErrors.map((err, index) => (
-                                <li key={index}>{err}</li>
-                            ))}
-                        </ul>
-                    </div>
-                )}
+    const load = async () => {
 
-                {eligibilityErrors.length === 0 && (
-                    <div className='mt-4 p-4 bg-green-50 border border-green-200 rounded-lg'>
-                        <p className='text-green-700 font-medium'>✓ You meet all eligibility criteria</p>
-                    </div>
-                )}
+      await fetchScheme()
+      await fetchUser()
 
-                {/* Documents Section */}
-                <h3 className='font-semibold mt-6'>Documents</h3>
-                
-                {/* Uploaded Documents */}
-                {uploadedDocs.length > 0 && (
-                    <div className='mt-3'>
-                        <p className='text-sm font-medium text-green-700 mb-2'>Uploaded ✓</p>
-                        <ul className='list-none space-y-1'>
-                            {uploadedDocs.map((doc, index) => (
-                                <li key={index} className='text-sm text-green-600 flex items-center gap-2'>
-                                    <span className='text-green-500'>✓</span> {doc.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}
-                                </li>
-                            ))}
-                        </ul>
-                    </div>
-                )}
+      setLoading(false)
 
-                {/* Missing Documents */}
-                <div className='mt-3'>
-                    <p className='text-sm font-medium text-red-700 mb-2'>Missing ✗</p>
-                    {missingDocs.length === 0 ? (
-                        <p className='text-sm text-green-600'>All required documents uploaded</p>
-                    ) : (
-                        <ul className='list-none space-y-1'>
-                            {missingDocs.map((doc, index) => (
-                                <li key={index} className='text-sm text-red-600 flex items-center gap-2'>
-                                    <span className='text-red-500'>✗</span> {doc.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}
-                                </li>
-                            ))}
-                        </ul>
-                    )}
-                </div>
+    }
 
-                {/* Error Message */}
-                {error && (
-                    <div className='mt-4 p-3 bg-red-100 border border-red-400 text-red-700 rounded-lg'>
-                        {error}
-                    </div>
-                )}
+    load()
 
-                {/* Apply Button */}
-                <div className='mt-6 flex flex-col gap-3'>
-                    <button 
-                        disabled={!canApply} 
-                        onClick={handleSubmit} 
-                        className={`px-4 py-2 rounded font-medium transition ${
-                            canApply 
-                                ? 'bg-blue-600 text-white hover:bg-blue-700' 
-                                : 'bg-gray-400 text-gray-200 cursor-not-allowed'
-                        }`}
-                    >
-                        {isEligible ? 'Apply Now' : 'Not Eligible'}
-                    </button>
+  }, [])
 
-                    {/* View Official Site Button */}
-                    {scheme.official_link && (
-                        <a 
-                            href={scheme.official_link} 
-                            target="_blank" 
-                            rel="noopener noreferrer"
-                            className="text-center text-blue-600 underline hover:text-blue-800 text-sm"
-                        >
-                            Visit Official Portal
-                        </a>
-                    )}
-                </div>
-            </div>
+  // --------------------------------
+  // Recheck documents
+  // --------------------------------
+
+  useEffect(() => {
+
+    if (user && scheme) {
+
+      checkDocuments()
+      fetchAIEligibility()
+
+    }
+
+  }, [user, scheme])
+
+  if (loading) return <p className="p-6">Loading...</p>
+  if (!scheme) return <p className="p-6">Scheme not found</p>
+
+  return (
+
+    <div className="min-h-screen bg-gray-50 p-6">
+
+      <div className="max-w-3xl mx-auto bg-white shadow rounded-xl p-6">
+
+        <h2 className="text-xl font-semibold text-gray-800">
+          {scheme.name}
+        </h2>
+
+        <p className="mt-2 text-gray-600">
+          {scheme.description}
+        </p>
+
+        {/* Benefits */}
+
+        <h3 className="font-semibold mt-4">Benefits</h3>
+
+        <ul className="list-disc ml-5">
+          {scheme.benefits?.map((b, i) => (
+            <li key={i}>{b}</li>
+          ))}
+        </ul>
+
+        {/* Eligibility */}
+
+        <h3 className="font-semibold mt-4">Eligibility Criteria</h3>
+
+        <ul className="list-disc ml-5">
+
+          {scheme.criteria?.min_age && (
+            <li>Minimum Age: {scheme.criteria.min_age}</li>
+          )}
+
+          {scheme.criteria?.max_age && (
+            <li>Maximum Age: {scheme.criteria.max_age}</li>
+          )}
+
+          {scheme.criteria?.category && (
+            <li>Category: {scheme.criteria.category.join(", ")}</li>
+          )}
+
+          {scheme.criteria?.education_level && (
+            <li>Education: {scheme.criteria.education_level.join(", ")}</li>
+          )}
+
+        </ul>
+
+        {/* AI Eligibility */}
+
+        {aiEligibility && (
+
+          <div className="mt-5 p-4 bg-purple-50 border rounded-lg">
+
+            <h4 className="font-semibold text-purple-700">
+              AI Eligibility Analysis
+            </h4>
+
+            <p>
+              <b>Status:</b>{" "}
+              {aiEligibility?.eligible ? "Eligible" : "Not Eligible"}
+            </p>
+
+            <p>
+              <b>Confidence:</b> {aiEligibility?.confidence}
+            </p>
+
+          </div>
+
+        )}
+
+        {/* Documents */}
+
+        <h3 className="font-semibold mt-6">Documents</h3>
+
+        <div className="mt-3">
+
+          <p className="text-blue-700 font-medium">Required Documents</p>
+
+          <ul className="list-disc ml-5 mt-2">
+
+            {requiredDocs.map((doc, i) => (
+
+              <li key={i}>{doc}</li>
+
+            ))}
+
+          </ul>
+
         </div>
-    )
+
+        {/* Available */}
+
+        {uploadedDocs.length > 0 && (
+
+          <div className="mt-3">
+
+            <p className="text-green-700 font-medium">
+              Available Documents
+            </p>
+
+            <ul className="list-disc ml-5">
+
+              {uploadedDocs.map((doc, i) => (
+
+                <li key={i} className="text-green-600">
+
+                  ✔ {doc}
+
+                </li>
+
+              ))}
+
+            </ul>
+
+          </div>
+
+        )}
+
+        {/* Missing */}
+
+        {missingDocs.length > 0 && (
+
+          <div className="mt-3">
+
+            <p className="text-red-700 font-medium">
+              Missing Documents
+            </p>
+
+            <ul className="list-disc ml-5">
+
+              {missingDocs.map((doc, i) => (
+
+                <li key={i} className="text-red-600">
+
+                  ❌ {doc}
+
+                </li>
+
+              ))}
+
+            </ul>
+
+          </div>
+
+        )}
+
+        {error && (
+          <p className="text-red-600 mt-3">{error}</p>
+        )}
+
+        <button
+          disabled={missingDocs.length > 0}
+          onClick={applyScheme}
+          className={`mt-6 px-4 py-2 rounded ${missingDocs.length > 0
+            ? "bg-gray-400 text-white"
+            : "bg-blue-600 text-white hover:bg-blue-700"
+            }`}
+        >
+          Apply
+        </button>
+
+      </div>
+
+    </div>
+
+  )
+
 }
 
 export default Apply
-

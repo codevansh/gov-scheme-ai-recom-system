@@ -20,10 +20,23 @@ schemeRouter.post('/vtps/schemes', fetchUser, isAdmin, async (req, res) => {
 
 schemeRouter.get('/vtps/schemes', async (req, res) => {
     try {
-        const schemes = await Scheme.find()
-        res.json(schemes)
-    } catch (err) {
-        return res.json({ err: err.message })
+        const { q } = req.query;
+        let schemes;
+        if (q) {
+            const searchQuery = {
+                $or: [
+                    { name: { $regex: q, $options: 'i' } },
+                    { description: { $regex: q, $options: 'i' } },
+                    { state: { $regex: q, $options: 'i' } }
+                ]
+            };
+            schemes = await Scheme.find(searchQuery);
+        } else {
+            schemes = await Scheme.find();
+        }
+        res.json(schemes);
+    } catch (error) {
+        res.status(500).json({ message: error.message });
     }
 })
 
@@ -32,7 +45,7 @@ schemeRouter.get('/vtps/schemes/:id', async (req, res) => {
         const specificScheme = await Scheme.findById(req.params.id)
         res.json(specificScheme)
     } catch (error) {
-        return res.json({ err: err.message })
+        return res.json({ error: error.message })
     }
 })
 
@@ -45,7 +58,7 @@ schemeRouter.put('/vtps/schemes/:id', fetchUser, isAdmin, async (req, res) => {
         )
         res.json(updateScheme)
     } catch (error) {
-        return res.json({ err: err.message })
+        return res.json({ error: error.message })
     }
 })
 
@@ -57,7 +70,7 @@ schemeRouter.delete('/vtps/schemes/:id', fetchUser, isAdmin, async (req, res) =>
             message: "Scheme Deleted Successfully",
         })
     } catch (error) {
-        return res.json({ err: err.message })
+        return res.json({ error: error.message })
     }
 })
 
